@@ -1,11 +1,8 @@
 import { Pool, type PoolConfig } from 'pg';
 
-type G = typeof globalThis & { __pulsePool?: Pool; __pulseReady?: Promise<void> };
+type G = typeof globalThis & { __lifePool?: Pool; __lifeReady?: Promise<unknown> };
 
-export const dbConfigured = () => !!(process.env.DATABASE_URL || (process.env.DB_HOST && process.env.DB_USER));
-
-/** Connection settings from DATABASE_URL (postgres://user:pass@host:5432/dbname?sslmode=require) or from DB_HOST, DB_USER… */
-export function dbSettings(env: NodeJS.ProcessEnv = process.env): { o: PoolConfig; ssl: boolean; verify: boolean } | null {
+export function dbSettings(env: Record<string, string | undefined> = process.env): PoolConfig | null {
   let o: PoolConfig, ssl: boolean;
   const url = env.DATABASE_URL?.trim();
   if (url) {
@@ -16,58 +13,42 @@ export function dbSettings(env: NodeJS.ProcessEnv = process.env): { o: PoolConfi
     o = { host: env.DB_HOST, port: +(env.DB_PORT || 5432), user: env.DB_USER, password: env.DB_PASSWORD, database: env.DB_NAME };
     ssl = env.DB_SSL === 'true';
   } else return null;
-  const verify = env.DB_SSL_VERIFY === 'true';
-  // The connection is encrypted and no certificate file is needed. The server's certificate is not checked unless DB_SSL_VERIFY=true,
-  // so without it this does not protect against someone impersonating the database server.
-  if (ssl) o.ssl = { rejectUnauthorized: verify };
-  return { o, ssl, verify };
+  // Encrypted; the server certificate is verified only with DB_SSL_VERIFY=true.
+  if (ssl) o.ssl = { rejectUnauthorized: env.DB_SSL_VERIFY === 'true' };
+  return o;
 }
 
-/** The table that holds the whole state as one JSON document with a version number. */
-export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS pulse_state (
-  id VARCHAR(32) PRIMARY KEY,
+/** Migrations are idempotent. Row level security is on with no policies, so a public REST layer (e.g. Supabase anon) can read nothing. */
+export const MIGRATION = `
+CREATE TABLE IF NOT EXISTS life_records (
+  id VARCHAR(100) PRIMARY KEY,
+  collection VARCHAR(40) NOT NULL,
   data TEXT NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-)`;
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS life_audit (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  action VARCHAR(20) NOT NULL,
+  collection VARCHAR(40),
+  record_id VARCHAR(100)
+);
+CREATE TABLE IF NOT EXISTS life_login_attempts (at TIMESTAMPTZ NOT NULL DEFAULT now(), ip VARCHAR(64) NOT NULL);
+ALTER TABLE life_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE life_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE life_login_attempts ENABLE ROW LEVEL SECURITY;
+`;
 
-/** Shared pool. The table is created on first use. */
 export async function db() {
   const g = globalThis as G;
-  if (!g.__pulsePool) {
-    const s = dbSettings();
-    if (!s) throw new Error('database is not configured');
-    g.__pulsePool = new Pool({ ...s.o, max: 5, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000, keepAlive: true });
-    // an idle connection that the server dropped must not crash the process
-    g.__pulsePool.on('error', () => {});
+  if (!g.__lifePool) {
+    const o = dbSettings();
+    if (!o) throw new Error('database is not configured');
+    g.__lifePool = new Pool({ ...o, max: 5, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000, keepAlive: true });
+    g.__lifePool.on('error', () => {});
   }
-  const pool = g.__pulsePool;
-  if (!g.__pulseReady) {
-    g.__pulseReady = pool.query(TABLE_SQL).then(() => undefined).catch(e => { g.__pulseReady = undefined; throw e; });
-  }
-  await g.__pulseReady;
-  return pool;
-}
-
-/** Error text that is safe to show: the driver code, never the connection details. */
-export function dbError(e: unknown) {
-  const code = (e as { code?: string })?.code;
-  const hints: Record<string, string> = {
-    '28P01': 'неправильний логін або пароль до бази',
-    '28000': 'базі не дозволено це підключення (перевір логін і доступ з твоєї IP-адреси)',
-    '3D000': 'бази з такою назвою немає, перевір DB_NAME',
-    '53300': 'забагато підключень до бази',
-    '57P03': 'база ще запускається, спробуй за хвилину',
-    ENOTFOUND: 'хост бази не знайдено, перевір DB_HOST',
-    ECONNREFUSED: 'база не приймає зʼєднання, перевір хост і порт',
-    ETIMEDOUT: 'база не відповідає, перевір хост, порт і доступ з твоєї IP-адреси',
-    ECONNRESET: 'зʼєднання з базою обірвано: якщо база вимагає SSL, постав DB_SSL=true',
-    SELF_SIGNED_CERT_IN_CHAIN: 'сертифікат бази не пройшов перевірку: прибери DB_SSL_VERIFY',
-    UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'сертифікат бази не пройшов перевірку: прибери DB_SSL_VERIFY',
-    DEPTH_ZERO_SELF_SIGNED_CERT: 'сертифікат бази не пройшов перевірку: прибери DB_SSL_VERIFY',
-  };
-  if (code) return `${code}${hints[code] ? ': ' + hints[code] : ''}`;
-  // the driver has no code for this one
-  if (/does not support SSL/i.test((e as Error)?.message || '')) return 'база без SSL: постав DB_SSL=false';
-  return 'не вдалося підключитися до бази';
+  g.__lifeReady ??= g.__lifePool.query(MIGRATION).catch(e => { g.__lifeReady = undefined; throw e; });
+  await g.__lifeReady;
+  return g.__lifePool;
 }

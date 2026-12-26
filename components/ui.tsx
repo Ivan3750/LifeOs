@@ -1,0 +1,53 @@
+'use client';
+import { useEffect, type ReactNode } from 'react';
+
+const PATHS: Record<string, string> = {
+  today: 'M3 11 12 4l9 7M5 10v10h14V10', health: 'M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.500A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11Z', plan: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', money: 'M3 7h18v11H3zM3 11h18M7 15h3',
+  more: 'M5 12h.01M12 12h.01M19 12h.01', food: 'M6 3v8a2 2 0 0 0 4 0V3M8 3v18M18 3c-3 2-3 9 0 10v8', body: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z', mind: 'M12 3a9 9 0 1 0 9 9M8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01',
+  faith: 'M12 3v18M6 8h12', business: 'M4 8h16v11H4zM9 8V5h6v3', people: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6',
+  learn: 'M3 8l9-4 9 4-9 4zM7 10v5c3 3 7 3 10 0v-5', adventure: 'M3 20 10 7l4 7 2-3 5 9z', ask: 'M4 5h16v11H9l-5 4zM9 10h.01M12 10h.01M15 10h.01', settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4', plus: 'M12 5v14M5 12h14', check: 'M5 13l4 4L19 7', x: 'M6 6l12 12M18 6 6 18',
+};
+export const Icon = ({ name, size = 22 }: { name: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={PATHS[name]} /></svg>
+);
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); document.body.style.overflow = overflow; };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:rounded-3xl" onClick={e => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button className="-mr-2 grid size-11 place-items-center text-mute" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export const Card = ({ title, action, children }: { title?: ReactNode; action?: ReactNode; children: ReactNode }) => (
+  <section className="card">
+    {(title || action) && <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold text-mute">{title}</h2>{action}</div>}
+    {children}
+  </section>
+);
+export const Stat = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => (
+  <div className="rounded-xl bg-soft p-3"><div className="text-xs text-mute">{label}</div><div className="text-xl font-semibold tabular-nums">{value}</div>{note && <div className="text-xs text-mute">{note}</div>}</div>
+);
+export const Stats = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{children}</div>;
+export const Notice = ({ children }: { children: ReactNode }) => <p className="rounded-xl border border-line bg-soft p-3 text-sm text-mute">{children}</p>;
+
+export function download(name: string, text: string, type: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
