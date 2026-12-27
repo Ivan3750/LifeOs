@@ -40,17 +40,18 @@ const SECTIONS: Section[] = [
   { id: 'learn', label: L('Навчання', 'Learning', 'Læring'), tabs: [rec('assignments', { check: 'done', order: 'old' }, 'work', L('Завдання', 'Assignments', 'Opgaver')), rec('study', {}, 'sessions', L('Сесії', 'Sessions', 'Sessioner')), tab('cards', L('Картки', 'Cards', 'Kort'), () => <Flashcards />)] },
   { id: 'adventure', label: L('Пригоди', 'Adventures', 'Eventyr'), tabs: [tab('', L('', '', ''), () => <Records c="places" />)] },
   { id: 'ask', label: L('Запитати', 'Ask', 'Spørg'), tabs: [tab('', L('', '', ''), () => <Ask />)] },
-  { id: 'settings', label: L('Налаштування', 'Settings', 'Indstillinger'), tabs: [tab('', L('', '', ''), () => <Settings />)] },
+  { id: 'settings', label: L('Налаштування', 'Settings', 'Indstillinger'), tabs: [tab('', L('', '', ''), () => <Settings sections={SECTIONS.filter(s => !FIXED.includes(s.id)).map(s => [s.id, s.label] as const)} />)] },
 ];
-const BOTTOM = ['today', 'health', 'plan', 'money'];
+const BOTTOM = ['today', 'health', 'money'];
+const FIXED = [...BOTTOM, 'settings'];
 const PRIVATE = ['people/private', 'mind/habit'];
 
 const subscribe = (cb: () => void) => { window.addEventListener('hashchange', cb); return () => window.removeEventListener('hashchange', cb); };
 const useHash = () => useSyncExternalStore(subscribe, () => location.hash.slice(2), () => '');
 
 const QUICK: [string, string, ReturnType<typeof L>][] = [
-  ['meals', 'food', L('Їжа', 'Meal', 'Måltid')], ['symptoms', 'pulse', L('Симптом', 'Symptom', 'Symptom')], ['sleep', 'body', L('Сон', 'Sleep', 'Søvn')], ['mood', 'mind', L('Настрій', 'Mood', 'Humør')],
-  ['tasks', 'check', L('Справа', 'Task', 'Opgave')], ['events', 'plan', L('Подія', 'Event', 'Begivenhed')], ['transactions', 'money', L('Витрата', 'Expense', 'Udgift')], ['journal', 'doc', L('Думка', 'Thought', 'Tanke')], ['workouts', 'adventure', L('Рух', 'Activity', 'Aktivitet')],
+  ['meals', 'food', L('Їжа', 'Meal', 'Måltid')], ['symptoms', 'pulse', L('Симптом', 'Symptom', 'Symptom')], ['sleep', 'body', L('Сон', 'Sleep', 'Søvn')],
+  ['tasks', 'check', L('Справа', 'Task', 'Opgave')], ['events', 'plan', L('Подія', 'Event', 'Begivenhed')], ['transactions', 'money', L('Витрата', 'Expense', 'Udgift')],
 ];
 
 function QuickAdd() {
@@ -58,7 +59,7 @@ function QuickAdd() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState('');
   return <>
-    <button className="no-print fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 grid size-14 place-items-center rounded-full bg-accent text-on-accent shadow-xl transition active:scale-95 md:bottom-6" onClick={() => setOpen(true)} aria-label={t(L('Швидко додати', 'Quick add', 'Tilføj hurtigt'))}><Icon name="plus" size={28} /></button>
+    <button className="flex min-h-14 items-center justify-center md:fixed md:right-6 md:bottom-6 md:z-40" onClick={() => setOpen(true)} aria-label={t(L('Швидко додати', 'Quick add', 'Tilføj hurtigt'))}><span className="grid size-11 place-items-center rounded-full bg-accent text-on-accent"><Icon name="plus" size={24} /></span></button>
     {open && <Sheet title={t(L('Швидко додати', 'Quick add', 'Tilføj hurtigt'))} onClose={() => setOpen(false)}><div className="grid grid-cols-3 gap-2">{QUICK.map(([c, icon, label]) => <button key={c} className="flex min-h-22 flex-col items-center justify-center gap-2 rounded-2xl bg-soft text-xs font-medium" onClick={() => { setOpen(false); setForm(c); }}><span className="text-accent"><Icon name={icon} /></span>{t(label)}</button>)}</div></Sheet>}
     {form && <RecordForm c={form} onClose={() => setForm('')} />}
   </>;
@@ -66,6 +67,8 @@ function QuickAdd() {
 
 function Shell() {
   const { t, settings } = useStore();
+  const hidden = (settings.hidden ?? '').split(',');
+  const visible = SECTIONS.filter(s => FIXED.includes(s.id) || !hidden.includes(s.id));
   const [sec, sub] = useHash().split('/');
   const [more, setMore] = useState(false);
   const [revealed, setRevealed] = useState('');
@@ -81,21 +84,24 @@ function Shell() {
     <div className="md:flex">
       <nav className="sticky top-0 hidden h-dvh w-56 shrink-0 overflow-y-auto border-r border-line p-3 md:block">
         <b className="block px-3 py-2">LifeOS</b>
-        {SECTIONS.map(s => link(s, `flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${s.id === section.id ? 'bg-soft' : ''}`, 18))}
+        {visible.map(s => link(s, `flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${s.id === section.id ? 'bg-soft' : ''}`, 18))}
       </nav>
-      <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-44 md:px-8 md:pb-24">
-        {section.id !== 'today' && <h1 className="no-print mb-4 text-[2rem] font-bold tracking-tight">{t(section.label)}</h1>}
+      <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-28 md:px-8 md:pb-24">
+        {section.id !== 'today' && <h1 className="no-print mb-1 text-xl font-bold">{t(section.label)}</h1>}
         {section.tabs.length > 1 && <div className="scroll-none no-print sticky top-0 z-30 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-bg/90 px-4 py-2 backdrop-blur md:-mx-8 md:px-8">{section.tabs.map(x => <a key={x.id} href={`#/${section.id}/${x.id}`} onClick={() => setRevealed('')} className={`chip ${x.id === current.id ? 'chip-on' : ''}`}>{label(x)}</a>)}</div>}
         {PRIVATE.includes(path) && revealed !== path
           ? <div className="card text-center"><p className="mute mb-3">{t(L('Приватний розділ. Відкрий, коли поруч нікого.', 'A private section. Open it when nobody is looking.', 'Privat. Åbn når ingen kigger.'))}</p><button className="btn" onClick={() => setRevealed(path)}>{t(L('Показати', 'Show', 'Vis'))}</button></div>
           : <div key={path} className="rise">{current.view()}</div>}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
-        {BOTTOM.map(id => link(SECTIONS.find(s => s.id === id)!, 'flex min-h-16 flex-col items-center justify-center gap-1 text-[11px]'))}
-        <button onClick={() => setMore(true)} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] ${BOTTOM.includes(section.id) ? 'text-mute' : 'text-accent'}`}><Icon name="more" /><span>{t(L('Ще', 'More', 'Mere'))}</span></button>
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:contents">
+        <div className="contents md:hidden">{['today', 'health'].map(id => link(SECTIONS.find(s => s.id === id)!, 'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]', 20))}</div>
+        <QuickAdd />
+        <div className="contents md:hidden">
+          {link(SECTIONS.find(s => s.id === 'money')!, 'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]', 20)}
+          <button onClick={() => setMore(true)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${BOTTOM.includes(section.id) ? 'text-mute' : 'text-accent'}`}><Icon name="more" size={20} /><span>{t(L('Ще', 'More', 'Mere'))}</span></button>
+        </div>
       </nav>
-      {!['settings', 'ask'].includes(section.id) && path !== 'health/report' && <QuickAdd />}
-      {more && <Sheet title={t(L('Усі розділи', 'All sections', 'Alle'))} onClose={() => setMore(false)}><div className="grid grid-cols-3 gap-2">{SECTIONS.filter(s => !BOTTOM.includes(s.id)).map(s => link(s, 'flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl bg-soft p-2 text-center text-xs'))}</div></Sheet>}
+      {more && <Sheet title={t(L('Ще', 'More', 'Mere'))} onClose={() => setMore(false)}><div className="grid grid-cols-2 gap-x-4">{visible.filter(s => !BOTTOM.includes(s.id)).map(s => link(s, 'flex min-h-11 items-center gap-3 text-[15px]', 19))}</div></Sheet>}
     </div>
   );
 }

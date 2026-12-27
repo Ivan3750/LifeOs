@@ -2,34 +2,33 @@
 
 :root {
   --bg: #f4f4f6; --card: #ffffff; --soft: #f0f0f3; --line: #e5e5ea; --text: #121316; --mute: #62646c;
-  --accent: #4450c8; --accent-2: #7a5ae0; --on-accent: #ffffff; --warn: #96590a; --ok: #1d7a53;
+  --accent: #4450c8; --on-accent: #ffffff; --warn: #96590a; --ok: #1d7a53;
   --s1: #2a78d6; --s2: #eb6834; --shadow: 0 1px 2px rgb(16 18 27 / .05), 0 8px 24px -16px rgb(16 18 27 / .18);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --bg: #0b0c0e; --card: #17181c; --soft: #212328; --line: #282a31; --text: #f1f2f4; --mute: #9da0a9; --accent: #929dff; --accent-2: #b59cff; --on-accent: #0b0c0e; --warn: #e3ab52; --ok: #6ccda0; --s1: #3987e5; --s2: #d95926; --shadow: none; color-scheme: dark; }
+  :root:not([data-theme='light']) { --bg: #0b0c0e; --card: #17181c; --soft: #212328; --line: #282a31; --text: #f1f2f4; --mute: #9da0a9; --accent: #929dff; --on-accent: #0b0c0e; --warn: #e3ab52; --ok: #6ccda0; --s1: #3987e5; --s2: #d95926; --shadow: none; color-scheme: dark; }
 }
-:root[data-theme='dark'] { --bg: #0b0c0e; --card: #17181c; --soft: #212328; --line: #282a31; --text: #f1f2f4; --mute: #9da0a9; --accent: #929dff; --accent-2: #b59cff; --on-accent: #0b0c0e; --warn: #e3ab52; --ok: #6ccda0; --s1: #3987e5; --s2: #d95926; --shadow: none; color-scheme: dark; }
+:root[data-theme='dark'] { --bg: #0b0c0e; --card: #17181c; --soft: #212328; --line: #282a31; --text: #f1f2f4; --mute: #9da0a9; --accent: #929dff; --on-accent: #0b0c0e; --warn: #e3ab52; --ok: #6ccda0; --s1: #3987e5; --s2: #d95926; --shadow: none; color-scheme: dark; }
 
 @theme inline {
   --color-bg: var(--bg); --color-card: var(--card); --color-soft: var(--soft); --color-line: var(--line); --color-text: var(--text);
   --color-mute: var(--mute); --color-accent: var(--accent); --color-on-accent: var(--on-accent); --color-warn: var(--warn); --color-ok: var(--ok);
 }
 
-body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; letter-spacing: -0.006em; }
+body { font-size: 15px; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; letter-spacing: -0.006em; }
 
 @layer components {
-  .card { @apply rounded-3xl border border-line bg-card p-5; box-shadow: var(--shadow); }
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-on-accent transition active:scale-[.97] disabled:opacity-40; }
-  .btn-soft { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-soft px-5 text-sm font-semibold text-text transition active:scale-[.97] disabled:opacity-40; }
-  .chip { @apply inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm font-medium text-mute transition; }
+  .card { @apply rounded-2xl border border-line bg-card p-3.5; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent transition active:scale-[.97] disabled:opacity-40; }
+  .btn-soft { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-soft px-4 text-sm font-semibold text-text transition active:scale-[.97] disabled:opacity-40; }
+  .chip { @apply inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-sm font-medium text-mute transition; }
   .chip-on { @apply border-transparent bg-text text-bg; }
   /* 16px keeps iOS from zooming into the field */
-  .input { @apply min-h-12 w-full min-w-0 rounded-2xl border border-line bg-soft px-4 py-2.5 text-base text-text outline-none focus:border-accent; }
-  .h2 { @apply mt-2 px-1 text-lg font-semibold tracking-tight text-text; }
-  .row { @apply flex min-h-13 w-full items-center gap-3 py-2.5 text-left; }
+  .input { @apply min-h-11 w-full min-w-0 rounded-xl border border-line bg-soft px-4 py-2.5 text-base text-text outline-none focus:border-accent; }
+  .h2 { @apply mt-1 px-1 text-sm font-semibold text-mute; }
+  .row { @apply flex min-h-11 w-full items-center gap-3 py-1.5 text-left; }
   .mute { @apply text-sm leading-relaxed text-mute; }
-  .hero { @apply rounded-[2rem] p-5 text-white; background: linear-gradient(135deg, #3b45b8, #6a4bc9); }
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .scroll-none { scrollbar-width: none; } .scroll-none::-webkit-scrollbar { display: none; }

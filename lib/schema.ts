@@ -138,7 +138,7 @@ const VALIDATORS = Object.fromEntries(Object.entries(SCHEMA).map(([c, def]) => [
 /** App preferences: a single record. */
 export const settingsZ = z.strictObject({
   name: z.string().max(80).optional(), lang: z.enum(['uk', 'en', 'da']).optional(), theme: z.enum(['system', 'light', 'dark']).optional(), mode: z.enum(['relax', 'normal', 'focus']).optional(),
-  widgets: z.string().max(400).optional(), privateName: z.string().max(80).optional(), consentAt: z.string().max(40).optional(), restDay: z.number().int().min(0).max(7).optional(), blocked: z.string().max(2000).optional(), plan: z.string().max(40).optional(), planStart: z.string().max(10).optional(),
+  widgets: z.string().max(400).optional(), privateName: z.string().max(80).optional(), consentAt: z.string().max(40).optional(), restDay: z.number().int().min(0).max(7).optional(), blocked: z.string().max(2000).optional(), hidden: z.string().max(400).optional(), plan: z.string().max(40).optional(), planStart: z.string().max(10).optional(),
 });
 
 export const recZ = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_:-]{1,100}$/), c: z.string().max(40), d: z.record(z.string(), z.unknown()), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime() });

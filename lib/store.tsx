@@ -4,7 +4,7 @@ import { locale, tr, type L, type Lang } from './i18n';
 import { invalid, type Data, type Rec } from './schema';
 
 const LOCAL_KEY = 'lifeos-v1';
-export type Settings = { name?: string; lang?: Lang; theme?: 'system' | 'light' | 'dark'; mode?: 'relax' | 'normal' | 'focus'; widgets?: string; privateName?: string; consentAt?: string; restDay?: number; blocked?: string; plan?: string; planStart?: string };
+export type Settings = { name?: string; lang?: Lang; theme?: 'system' | 'light' | 'dark'; mode?: 'relax' | 'normal' | 'focus'; widgets?: string; privateName?: string; consentAt?: string; restDay?: number; blocked?: string; hidden?: string; plan?: string; planStart?: string };
 export type Status = { phase: 'loading' } | { phase: 'login' | 'setup' | 'offline' } | { phase: 'ready'; mode: 'local' | 'server'; encrypted?: boolean };
 type Toast = { text: string; undo?: () => void; error?: boolean } | null;
 

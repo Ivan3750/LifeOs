@@ -35,35 +35,23 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export const Card = ({ title, action, children, className = '' }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) => (
   <section className={`card ${className}`}>
-    {(title || action) && <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>{action}</div>}
+    {(title || action) && <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{title}</h2>{action}</div>}
     {children}
   </section>
 );
 export const Stat = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => (
-  <div className="rounded-2xl bg-soft p-3.5"><div className="text-xs leading-tight text-mute">{label}</div><div className="mt-1 text-2xl font-semibold tracking-tight">{value}</div>{note && <div className="text-xs text-mute">{note}</div>}</div>
+  <div className="rounded-xl bg-soft px-3 py-2"><div className="text-xs leading-tight text-mute">{label}</div><div className="text-lg font-semibold">{value}</div>{note && <div className="text-xs text-mute">{note}</div>}</div>
 );
 export const Stats = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{children}</div>;
 export const Notice = ({ children }: { children: ReactNode }) => <div className="rounded-2xl border border-line bg-soft p-4 text-sm leading-relaxed text-mute">{children}</div>;
 
 export const Empty = ({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) => (
-  <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-line px-6 py-8 text-center">
-    <span className="grid size-12 place-items-center rounded-2xl bg-soft text-mute"><Icon name={icon} /></span>
+  <div className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-line px-4 py-4 text-center">
+    <span className="text-mute"><Icon name={icon} /></span>
     <p className="font-semibold">{title}</p>
     {children && <div className="mute max-w-xs">{children}</div>}
   </div>
 );
-
-/** Progress ring: how much of something that was planned is recorded. Never red. */
-export function Ring({ value, total, size = 72, label }: { value: number; total: number; size?: number; label: string }) {
-  const r = 30, c = 2 * Math.PI * r, part = total ? Math.min(1, value / total) : 0;
-  return (
-    <svg width={size} height={size} viewBox="0 0 72 72" role="img" aria-label={`${label}: ${value}/${total}`}>
-      <circle cx="36" cy="36" r={r} fill="none" stroke="currentColor" strokeOpacity=".2" strokeWidth="7" />
-      {part > 0 && <circle cx="36" cy="36" r={r} fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${part * c} ${c}`} transform="rotate(-90 36 36)" />}
-      <text x="36" y="41" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">{value}/{total}</text>
-    </svg>
-  );
-}
 
 export function download(name: string, text: string, type: string) {
   const a = document.createElement('a');

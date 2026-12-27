@@ -117,7 +117,7 @@ export function ImportButton() {
   );
 }
 
-export function Settings() {
+export function Settings({ sections }: { sections: (readonly [string, ReturnType<typeof L>])[] }) {
   const { t, settings, set, records, status, wipe, logout } = useStore();
   const [confirm, setConfirm] = useState('');
   const widgets = (settings.widgets ?? DEFAULT_WIDGETS).split(',').filter(Boolean);
@@ -125,6 +125,7 @@ export function Settings() {
   const select = (label: string, value: string, options: [string, string][], onChange: (v: string) => void) => (
     <label className="block space-y-1"><span className="mute">{label}</span><select className="input" value={value} onChange={e => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
   );
+  const hidden = (settings.hidden ?? '').split(',').filter(Boolean);
   const server = status.phase === 'ready' && status.mode === 'server';
   return (
     <div className="space-y-4">
@@ -136,6 +137,10 @@ export function Settings() {
           {select(t(L('Повний день відпочинку', 'Full rest day', 'Hel fridag')), String(settings.restDay ?? 0), ['—', ...Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(settings.lang === 'en' ? 'en-GB' : settings.lang === 'da' ? 'da-DK' : 'uk-UA', { weekday: 'long', timeZone: 'UTC' }).format(new Date(addDays('2024-01-01', i) + 'T12:00:00Z')))].map((l, i) => [String(i), l]), v => set({ restDay: +v }))}
           <label className="block space-y-1"><span className="mute">{t(L('Назва особистого простору', 'Name of the private space', 'Navn på privat rum'))}</span><input className="input" maxLength={80} defaultValue={settings.privateName ?? ''} onBlur={e => set({ privateName: e.target.value })} /></label>
         </div>
+      </Card>
+      <Card title={t(L('Розділи', 'Sections', 'Afsnit'))}>
+        <p className="mute mb-1">{t(L('Залиш лише те, чим користуєшся. Записи вимкнених розділів нікуди не зникають.', 'Keep only what you use. Records in hidden sections are kept.', 'Behold kun det, du bruger. Data bevares.'))}</p>
+        <div className="grid grid-cols-2 gap-x-3">{sections.map(([id, label]) => <label key={id} className="flex min-h-10 items-center gap-2"><input type="checkbox" className="size-5 accent-accent" checked={!hidden.includes(id)} onChange={() => set({ hidden: (hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id]).join(',') })} />{t(label)}</label>)}</div>
       </Card>
       <Card title={t(L('Головний екран', 'Dashboard', 'Forside'))}>
         {[...widgets, ...WIDGETS.map(w => w[0]).filter(w => !widgets.includes(w))].map(w => { const def = WIDGETS.find(x => x[0] === w); if (!def) return null; const on = widgets.includes(w); return (
