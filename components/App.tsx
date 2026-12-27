@@ -3,7 +3,8 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { L } from '@/lib/i18n';
 import { SCHEMA } from '@/lib/schema';
 import { StoreProvider, useStore } from '@/lib/store';
-import { Records } from './records';
+import { RecordForm, Records } from './records';
+import { DoctorReport, FoodPatterns, HealthOverview, Labs, Review } from './screens/insight';
 import { FoodDiary, Meds, Sleep, Symptoms } from './screens/health';
 import { Ask, Flashcards, HabitHelp, ImportButton, ReadingPlan, Settings } from './screens/life';
 import { Today } from './screens/Today';
@@ -19,14 +20,15 @@ const tab = (id: string, label: ReturnType<typeof L>, view: () => ReactNode): Ta
 const SECTIONS: Section[] = [
   { id: 'today', label: L('Сьогодні', 'Today', 'I dag'), tabs: [tab('', L('', '', ''), () => <Today />)] },
   { id: 'health', label: L('Здоровʼя', 'Health', 'Sundhed'), tabs: [
-    tab('meds', L('Ліки', 'Medication', 'Medicin'), () => <Meds />), tab('symptoms', SCHEMA.symptoms.label, () => <Symptoms />), rec('appointments', {}, 'visits', L('Візити', 'Visits', 'Aftaler')),
-    rec('labs'), rec('conditions', { order: 'name' }, 'profile', L('Профіль', 'Profile', 'Profil')), rec('documents', {}, 'docs', L('Документи', 'Documents', 'Dokumenter'))] },
+    tab('overview', L('Огляд', 'Overview', 'Overblik'), () => <HealthOverview />), tab('meds', L('Ліки', 'Medication', 'Medicin'), () => <Meds />), tab('symptoms', SCHEMA.symptoms.label, () => <Symptoms />), rec('appointments', {}, 'visits', L('Візити', 'Visits', 'Aftaler')),
+    tab('labs', SCHEMA.labs.label, () => <Labs />), tab('report', L('Звіт лікарю', 'Doctor report', 'Lægerapport'), () => <DoctorReport />), rec('conditions', { order: 'name' }, 'profile', L('Профіль', 'Profile', 'Profil')), rec('documents', {}, 'docs', L('Документи', 'Documents', 'Dokumenter'))] },
   { id: 'plan', label: L('План', 'Plan', 'Plan'), tabs: [
     tab('calendar', L('Календар', 'Calendar', 'Kalender'), () => <Calendar />), rec('tasks', { check: 'done' }), rec('goals', { order: 'name' })] },
   { id: 'money', label: L('Гроші', 'Money', 'Penge'), tabs: [
     tab('overview', L('Огляд', 'Overview', 'Overblik'), () => <Finance />), tab('savings', L('Накопичення', 'Savings', 'Opsparing'), () => <Savings />), rec('accounts', { order: 'name' }), rec('subscriptions', { order: 'name' }), rec('budgets', { order: 'name' })] },
+  { id: 'review', label: L('Огляд', 'Review', 'Status'), tabs: [tab('', L('', '', ''), () => <Review />)] },
   { id: 'food', label: L('Харчування', 'Nutrition', 'Kost'), tabs: [
-    tab('diary', L('Щоденник', 'Diary', 'Dagbog'), () => <FoodDiary />), rec('foods', { order: 'name' }, 'saved', L('Страви', 'Foods', 'Retter')), rec('mealplan', { order: 'old' }, 'plan', L('План', 'Plan', 'Plan')), rec('grocery', { check: 'done' }, 'grocery', L('Покупки', 'Groceries', 'Indkøb'))] },
+    tab('diary', L('Щоденник', 'Diary', 'Dagbog'), () => <FoodDiary />), rec('foods', { order: 'name' }, 'saved', L('Страви', 'Foods', 'Retter')), tab('patterns', L('Звʼязки', 'Patterns', 'Mønstre'), () => <FoodPatterns />), rec('mealplan', { order: 'old' }, 'plan', L('План', 'Plan', 'Plan')), rec('grocery', { check: 'done' }, 'grocery', L('Покупки', 'Groceries', 'Indkøb'))] },
   { id: 'body', label: L('Сон і тіло', 'Sleep & body', 'Søvn og krop'), tabs: [
     tab('sleep', SCHEMA.sleep.label, () => <Sleep />), rec('workouts', {}, 'activity', L('Рух', 'Activity', 'Aktivitet')), rec('body'), rec('skincare', {}, 'care', L('Догляд', 'Care', 'Pleje'))] },
   { id: 'mind', label: L('Душевний стан', 'Mind', 'Trivsel'), tabs: [
@@ -45,6 +47,22 @@ const PRIVATE = ['people/private', 'mind/habit'];
 
 const subscribe = (cb: () => void) => { window.addEventListener('hashchange', cb); return () => window.removeEventListener('hashchange', cb); };
 const useHash = () => useSyncExternalStore(subscribe, () => location.hash.slice(2), () => '');
+
+const QUICK: [string, string, ReturnType<typeof L>][] = [
+  ['meals', 'food', L('Їжа', 'Meal', 'Måltid')], ['symptoms', 'pulse', L('Симптом', 'Symptom', 'Symptom')], ['sleep', 'body', L('Сон', 'Sleep', 'Søvn')], ['mood', 'mind', L('Настрій', 'Mood', 'Humør')],
+  ['tasks', 'check', L('Справа', 'Task', 'Opgave')], ['events', 'plan', L('Подія', 'Event', 'Begivenhed')], ['transactions', 'money', L('Витрата', 'Expense', 'Udgift')], ['journal', 'doc', L('Думка', 'Thought', 'Tanke')], ['workouts', 'adventure', L('Рух', 'Activity', 'Aktivitet')],
+];
+
+function QuickAdd() {
+  const { t } = useStore();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState('');
+  return <>
+    <button className="no-print fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 grid size-14 place-items-center rounded-full bg-accent text-on-accent shadow-xl transition active:scale-95 md:bottom-6" onClick={() => setOpen(true)} aria-label={t(L('Швидко додати', 'Quick add', 'Tilføj hurtigt'))}><Icon name="plus" size={28} /></button>
+    {open && <Sheet title={t(L('Швидко додати', 'Quick add', 'Tilføj hurtigt'))} onClose={() => setOpen(false)}><div className="grid grid-cols-3 gap-2">{QUICK.map(([c, icon, label]) => <button key={c} className="flex min-h-22 flex-col items-center justify-center gap-2 rounded-2xl bg-soft text-xs font-medium" onClick={() => { setOpen(false); setForm(c); }}><span className="text-accent"><Icon name={icon} /></span>{t(label)}</button>)}</div></Sheet>}
+    {form && <RecordForm c={form} onClose={() => setForm('')} />}
+  </>;
+}
 
 function Shell() {
   const { t, settings } = useStore();
@@ -65,17 +83,18 @@ function Shell() {
         <b className="block px-3 py-2">LifeOS</b>
         {SECTIONS.map(s => link(s, `flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${s.id === section.id ? 'bg-soft' : ''}`, 18))}
       </nav>
-      <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-28 md:pb-8">
-        {section.id !== 'today' && <h1 className="mb-3 text-2xl font-semibold">{t(section.label)}</h1>}
-        {section.tabs.length > 1 && <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">{section.tabs.map(x => <a key={x.id} href={`#/${section.id}/${x.id}`} onClick={() => setRevealed('')} className={`chip ${x.id === current.id ? 'chip-on' : ''}`}>{label(x)}</a>)}</div>}
+      <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-44 md:px-8 md:pb-24">
+        {section.id !== 'today' && <h1 className="no-print mb-4 text-[2rem] font-bold tracking-tight">{t(section.label)}</h1>}
+        {section.tabs.length > 1 && <div className="scroll-none no-print sticky top-0 z-30 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-bg/90 px-4 py-2 backdrop-blur md:-mx-8 md:px-8">{section.tabs.map(x => <a key={x.id} href={`#/${section.id}/${x.id}`} onClick={() => setRevealed('')} className={`chip ${x.id === current.id ? 'chip-on' : ''}`}>{label(x)}</a>)}</div>}
         {PRIVATE.includes(path) && revealed !== path
           ? <div className="card text-center"><p className="mute mb-3">{t(L('Приватний розділ. Відкрий, коли поруч нікого.', 'A private section. Open it when nobody is looking.', 'Privat. Åbn når ingen kigger.'))}</p><button className="btn" onClick={() => setRevealed(path)}>{t(L('Показати', 'Show', 'Vis'))}</button></div>
-          : <div key={path}>{current.view()}</div>}
+          : <div key={path} className="rise">{current.view()}</div>}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
         {BOTTOM.map(id => link(SECTIONS.find(s => s.id === id)!, 'flex min-h-16 flex-col items-center justify-center gap-1 text-[11px]'))}
         <button onClick={() => setMore(true)} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] ${BOTTOM.includes(section.id) ? 'text-mute' : 'text-accent'}`}><Icon name="more" /><span>{t(L('Ще', 'More', 'Mere'))}</span></button>
       </nav>
+      {!['settings', 'ask'].includes(section.id) && path !== 'health/report' && <QuickAdd />}
       {more && <Sheet title={t(L('Усі розділи', 'All sections', 'Alle'))} onClose={() => setMore(false)}><div className="grid grid-cols-3 gap-2">{SECTIONS.filter(s => !BOTTOM.includes(s.id)).map(s => link(s, 'flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl bg-soft p-2 text-center text-xs'))}</div></Sheet>}
     </div>
   );

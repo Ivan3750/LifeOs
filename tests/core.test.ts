@@ -6,6 +6,7 @@ import { medsCalendar } from '@/lib/ics';
 import { nextBirthday, sleepHours, weekLoad } from '@/lib/insights';
 import { dosesFor, intakeId, needsRefill, parseTimes, stockAfter } from '@/lib/meds';
 import { invalid, type Data, type Rec } from '@/lib/schema';
+import { doseHistory, doseTotals, foodsBeforeSymptoms, labSeries, months, parseRef } from '@/lib/reports';
 import { exportJson, parseImport, toCsv } from '@/lib/transfer';
 
 const rec = (c: string, d: Data, id = `${c}-1`): Rec => ({ id, c, d, createdAt: '2027-01-01T10:00:00.000Z', updatedAt: '2027-01-01T10:00:00.000Z' });
@@ -81,5 +82,29 @@ describe('data safety', () => {
     const x = { list: (c: string) => data.filter(r => r.c === c), date: '2027-03-10', time: '12:00', lang: 'en' as const };
     expect(ask('Which medication today?', x).answer).toContain('Example');
     expect(ask('secretword', x).hits).toHaveLength(0);
+  });
+});
+
+describe('reports', () => {
+  it('does not count days before a medication existed', () => {
+    const h = doseHistory([med], [], ['2026-12-31', '2027-01-01', '2027-01-02'], { date: '2027-01-02', time: '23:00' });
+    expect(h.map(d => d.total)).toEqual([0, 2, 2]);
+    expect(doseTotals(h)).toEqual({ total: 4, taken: 0, skipped: 0, open: 4 });
+  });
+  it('reads printed reference ranges and nothing else', () => {
+    expect(parseRef('3,5 – 5,0')).toEqual({ low: 3.5, high: 5 });
+    expect(parseRef('< 5')).toEqual({ high: 5 });
+    expect(parseRef('negative')).toBeNull();
+  });
+  it('never mixes units in one lab series', () => {
+    const lab = (unit: string, date: string) => rec('labs', { name: 'X', value: 1, unit, date }, unit + date);
+    expect(labSeries([lab('a', '2027-02-01'), lab('b', '2027-01-01'), lab('a', '2027-01-01')]).map(s => s.length)).toEqual([2, 1]);
+  });
+  it('lists months across a year boundary', () => expect(months('2027-02-10', 4)).toEqual(['2026-11', '2026-12', '2027-01', '2027-02']));
+  it('counts a food once per symptom and only repeats', () => {
+    const s = (date: string) => rec('symptoms', { name: 'x', date, time: '20:00' }, 's' + date);
+    const m = (date: string, what: string, time = '18:00') => rec('meals', { what, date, time }, what + date + time);
+    const out = foodsBeforeSymptoms([s('2027-01-01'), s('2027-01-02')], [m('2027-01-01', 'Milk'), m('2027-01-01', 'milk', '19:00'), m('2027-01-02', 'milk'), m('2027-01-02', 'rice')]);
+    expect(out).toEqual([{ food: 'milk', n: 2, of: 2 }]);
   });
 });

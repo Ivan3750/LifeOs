@@ -1,12 +1,12 @@
 'use client';
 import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { addDays, fmtDate, nowTime, today } from '@/lib/dates';
 import { L } from '@/lib/i18n';
 import { medsCalendar } from '@/lib/ics';
 import { mealsBefore, sleepHours, sleepSummary } from '@/lib/insights';
 import { dosesFor, intakeId, needsRefill, stockAfter, type Dose, type DoseStatus } from '@/lib/meds';
-import { useStore } from '@/lib/store';
+import { clean, useStore } from '@/lib/store';
+import { Chart } from '../charts';
 import { Records, useDisplay } from '../records';
 import { Card, download, Notice, Stat, Stats } from '../ui';
 
@@ -48,10 +48,10 @@ export function DoseList({ empty = true }: { empty?: boolean }) {
             <div className="min-w-0"><b className="tabular-nums">{d.time}</b> {String(d.med.d.name)} <span className="mute">{String(d.med.d.dose ?? '')}{d.med.d.critical ? ' ❗' : ''}</span></div>
             <span className={`shrink-0 text-xs ${d.status === 'taken' ? 'text-ok' : d.status === 'unconfirmed' ? 'text-warn' : 'text-mute'}`}>{day} {t(STATUS[d.status])}</span>
           </div>
-          <div className="mt-2 flex gap-2">
+          <div className={`mt-2 grid gap-2 ${d.status === 'taken' ? '' : 'grid-cols-3'}`}>
             {d.status === 'taken'
-              ? <button className="chip" onClick={() => mark(d, undefined)}>{t(L('Скасувати відмітку', 'Undo', 'Fortryd'))}</button>
-              : (['taken', 'delayed', 'skipped'] as const).map(s => <button key={s} className={`chip ${s === 'taken' ? 'chip-on' : ''} ${d.status === s ? 'border-text' : ''}`} onClick={() => d.status !== s && mark(d, s)}>{t(s === 'taken' ? L('Прийняв ✓', 'Took it ✓', 'Taget ✓') : s === 'delayed' ? L('Пізніше', 'Later', 'Senere') : L('Пропустив', 'Skipped', 'Sprang over'))}</button>)}
+              ? <button className="chip justify-self-start" onClick={() => mark(d, undefined)}>{t(L('Скасувати відмітку', 'Undo', 'Fortryd'))}</button>
+              : (['taken', 'delayed', 'skipped'] as const).map(s => <button key={s} className={`chip justify-center !px-1 ${s === 'taken' ? 'chip-on' : ''} ${d.status === s ? 'border-text' : ''}`} onClick={() => d.status !== s && mark(d, s)}>{t(s === 'taken' ? L('Прийняв ✓', 'Took it ✓', 'Taget ✓') : s === 'delayed' ? L('Пізніше', 'Later', 'Senere') : L('Пропустив', 'Skipped', 'Sprang over'))}</button>)}
           </div>
         </div>
       ))}
@@ -91,20 +91,6 @@ export function Meds() {
   );
 }
 
-function Chart({ data, name, kind = 'bar' }: { data: { x: string; y: number | null }[]; name: string; kind?: 'bar' | 'line' }) {
-  const axis = { tick: { fill: 'var(--mute)', fontSize: 11 }, tickLine: false, axisLine: false };
-  const inner = <><CartesianGrid stroke="var(--line)" vertical={false} /><XAxis dataKey="x" {...axis} minTickGap={16} /><YAxis width={28} {...axis} /><Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12 }} /></>;
-  return (
-    <div className="h-40" role="img" aria-label={name}>
-      <ResponsiveContainer width="100%" height="100%">
-        {kind === 'bar'
-          ? <BarChart data={data}>{inner}<Bar dataKey="y" name={name} fill="var(--accent)" radius={[4, 4, 0, 0]} /></BarChart>
-          : <LineChart data={data}>{inner}<Line dataKey="y" name={name} stroke="var(--accent)" strokeWidth={2} connectNulls /></LineChart>}
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
 const lastDays = (n: number) => Array.from({ length: n }, (_, i) => addDays(today(), i - n + 1));
 
 export function Sleep() {
@@ -116,7 +102,7 @@ export function Sleep() {
     <div className="space-y-4">
       <Card title={t(L('Сон', 'Sleep', 'Søvn'))}>
         <Stats><Stat label={t(L('Середнє за 30 днів', '30-day average', '30 dages snit'))} value={h(s.now.hours)} note={`${s.now.nights} ${t(L('ночей', 'nights', 'nætter'))}`} /><Stat label={t(L('Попередні 30', 'Previous 30', 'Forrige 30'))} value={h(s.before.hours)} note={`${s.before.nights}`} /></Stats>
-        {!!sleep.length && <Chart data={data} name={t(L('Годин сну', 'Hours slept', 'Timers søvn'))} />}
+        {!!sleep.length && <Chart series={[{ key: 'y', name: t(L('Годин сну', 'Hours slept', 'Timers søvn')) }]} data={data} />}
       </Card>
       <Records c="sleep" />
     </div>
@@ -132,7 +118,7 @@ export function Symptoms() {
   return (
     <div className="space-y-4">
       <Records c="symptoms" />
-      {data.some(d => d.y !== null) && <Card title={t(L('Сила симптомів, 30 днів', 'Severity, 30 days', 'Styrke, 30 dage'))}><Chart data={data} name={t(L('Сила', 'Severity', 'Styrke'))} /></Card>}
+      {data.some(d => d.y !== null) && <Card title={t(L('Сила симптомів, 30 днів', 'Severity, 30 days', 'Styrke, 30 dage'))}><Chart series={[{ key: 'y', name: t(L('Сила', 'Severity', 'Styrke')) }]} data={data} /></Card>}
       {last && (
         <Card title={`${t(L('Їжа за 12 год до', 'Food in the 12 h before', 'Mad 12 t før'))}: ${last.d.name}`}>
           {mealsBefore(last, list('meals')).map(m => <p key={m.id} className="text-sm">{show('meals', 'date', m.d.date)} {String(m.d.time ?? '')} · {String(m.d.what)}</p>)}
@@ -160,6 +146,7 @@ export function FoodDiary() {
       <Card title={t(L('Вода сьогодні', 'Water today', 'Vand i dag'))}>
         <div className="flex items-center gap-2"><b className="mr-auto text-2xl tabular-nums">{ml.toLocaleString(loc)} ml</b><button className="btn-soft" onClick={() => setWater(ml - 250)} aria-label="-250 ml">−</button><button className="btn" onClick={() => setWater(ml + 250)}>+250</button><button className="btn" onClick={() => setWater(ml + 500)}>+500</button></div>
       </Card>
+      {!!list('foods').length && <div className="scroll-none flex gap-2 overflow-x-auto">{list('foods').slice(0, 12).map(x => <button key={x.id} className="chip" onClick={() => put('meals', clean({ what: x.d.name, date: day, time: nowTime(), kcal: x.d.kcal, protein: x.d.protein, carbs: x.d.carbs, fat: x.d.fat, fibre: x.d.fibre }))}>+ {String(x.d.name)}</button>)}</div>}
       <Card title={t(L('Сьогодні та тиждень', 'Today and week', 'I dag og ugen'))}>
         <Stats>
           <Stat label={t(L('Записів їжі', 'Meals logged', 'Måltider'))} value={meals.length} />

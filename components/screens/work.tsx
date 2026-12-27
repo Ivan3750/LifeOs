@@ -5,7 +5,9 @@ import { business, monthRange, monthsLeft, personal, quarterRange } from '@/lib/
 import { L } from '@/lib/i18n';
 import { nextBirthday } from '@/lib/insights';
 import { SCHEMA } from '@/lib/schema';
+import { businessByMonth, months, personalByMonth } from '@/lib/reports';
 import { useStore } from '@/lib/store';
+import { Chart } from '../charts';
 import { toCsv } from '@/lib/transfer';
 import { AddButton, RecordForm, Records } from '../records';
 import { Card, download, Icon, Notice, Stat, Stats } from '../ui';
@@ -13,7 +15,7 @@ import { Card, download, Icon, Notice, Stat, Stats } from '../ui';
 export const useKr = () => { const { loc } = useStore(); return (n: number) => `${Math.round(n).toLocaleString(loc)} kr`; };
 
 export function Business() {
-  const { t, list } = useStore();
+  const { t, list, loc } = useStore();
   const kr = useKr();
   const [period, setPeriod] = useState<'month' | 'quarter' | 'year'>('month');
   const [from, to] = period === 'month' ? monthRange(today()) : period === 'quarter' ? quarterRange(today()) : [today().slice(0, 4) + '-01-01', today().slice(0, 4) + '-12-31'];
@@ -36,6 +38,11 @@ export function Business() {
         <p className="mute mt-2">{t(L('Прибуток не є особистим доходом. Це облік для тебе, а не бухгалтерія: перевір moms і податки з бухгалтером або на skat.dk.', 'Profit is not personal income. This is your own overview, not accounting: check VAT and tax with an accountant or skat.dk.', 'Overskud er ikke privat indkomst. Tjek moms og skat med en revisor eller på skat.dk.'))}</p>
         <div className="mt-2 flex flex-wrap gap-2">{['invoices', 'expenses'].map(c => <button key={c} className="btn-soft" onClick={() => download(`${c}.csv`, toCsv(c, list(c)), 'text/csv')}>CSV: {t(SCHEMA[c].label)}</button>)}</div>
       </Card>
+      {!!(list('invoices').length || list('expenses').length) && (
+        <Card title={t(L('Останні 6 місяців', 'Last 6 months', 'Seneste 6 måneder'))}>
+          <Chart unit="kr" series={[{ key: 'r', name: t(L('Дохід', 'Revenue', 'Omsætning')) }, { key: 'c', name: t(L('Витрати', 'Expenses', 'Udgifter')) }]} data={businessByMonth(list('invoices'), list('expenses'), months(today(), 6)).map(m => ({ x: fmtDate(`${m.month}-01`, loc, { month: 'short' }), r: m.revenue, c: m.costs }))} />
+        </Card>
+      )}
       {!!ads.length && (
         <Card title={t(L('Реклама', 'Marketing', 'Markedsføring'))}>
           <Stats>
@@ -55,7 +62,7 @@ export function Business() {
 }
 
 export function Finance() {
-  const { t, list } = useStore();
+  const { t, list, loc } = useStore();
   const kr = useKr();
   const [from, to] = monthRange(today());
   const p = personal(list('transactions'), from, to);
@@ -76,6 +83,16 @@ export function Finance() {
           <div key={b.id} className="mt-3 text-sm"><div className="flex justify-between"><span>{String(b.d.category)}</span><span className="mute">{kr(used)} / {kr(limit)}</span></div><div className="h-1.5 rounded bg-soft"><div className="h-1.5 rounded bg-accent" style={{ width: `${Math.min(100, limit ? used / limit * 100 : 0)}%` }} /></div></div>
         ); })}
       </Card>
+      {!!list('transactions').length && (
+        <Card title={t(L('Дохід і витрати, 6 місяців', 'Income and spending, 6 months', 'Indtægt og forbrug'))}>
+          <Chart unit="kr" series={[{ key: 'i', name: t(L('Дохід', 'Income', 'Indtægt')) }, { key: 's', name: t(L('Витрати', 'Spent', 'Forbrug')) }]} data={personalByMonth(list('transactions'), months(today(), 6)).map(m => ({ x: fmtDate(`${m.month}-01`, loc, { month: 'short' }), i: m.income, s: m.spent }))} />
+        </Card>
+      )}
+      {!!Object.keys(p.byCategory).length && (
+        <Card title={t(L('Куди пішли гроші', 'Where the money went', 'Hvor pengene gik hen'))}>
+          {Object.entries(p.byCategory).sort((a, b) => b[1] - a[1]).map(([name, v]) => <div key={name} className="mb-2 text-sm"><div className="mb-1 flex justify-between gap-2"><span className="truncate">{name}</span><span className="text-mute">{kr(v)}</span></div><div className="h-2 rounded-full bg-soft"><div className="h-2 rounded-full bg-accent" style={{ width: `${(v / Math.max(...Object.values(p.byCategory), 1)) * 100}%` }} /></div></div>)}
+        </Card>
+      )}
       <Records c="transactions" />
     </div>
   );

@@ -6,8 +6,8 @@ import { L } from '@/lib/i18n';
 import { freeHours, sleepHours, weekLoad } from '@/lib/insights';
 import { useStore } from '@/lib/store';
 import { AddButton, Records } from '../records';
-import { Card, Notice, Sheet, Stat, Stats } from '../ui';
-import { DoseList } from './health';
+import { Card, Icon, Notice, Ring, Sheet, Stat, Stats } from '../ui';
+import { DoseList, useDoses } from './health';
 import { AgendaList, useAgenda, useKr } from './work';
 
 export const WIDGETS = [
@@ -54,6 +54,13 @@ export function Today() {
   const hour = +nowTime().slice(0, 2);
   const hello = hour < 5 || hour >= 22 ? L('Доброї ночі', 'Good night', 'Godnat') : hour < 12 ? L('Доброго ранку', 'Good morning', 'Godmorgen') : hour < 18 ? L('Добрий день', 'Good afternoon', 'God eftermiddag') : L('Добрий вечір', 'Good evening', 'God aften');
   const sleep = list('sleep').find(s => s.d.date === day);
+  const { doses } = useDoses();
+  const clock = nowTime();
+  const next = [
+    ...doses.filter(d => d.status === 'scheduled').map(d => ({ time: d.time, title: String(d.med.d.name) })),
+    ...agenda(day, day).filter(i => i.time >= clock).map(i => ({ time: i.time, title: i.title })),
+  ].sort((a, b) => a.time.localeCompare(b.time))[0];
+  const waiting = doses.filter(d => d.status === 'unconfirmed' || d.status === 'delayed');
   const water = Number(list('water').find(w => w.id === `water_${day}`)?.d.ml ?? 0);
   const [from, to] = monthRange(day);
 
@@ -80,10 +87,22 @@ export function Today() {
 
   return (
     <div className="space-y-4">
-      <header>
-        <p className="mute first-letter:uppercase">{fmtDate(day, loc, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1 className="text-2xl font-semibold">{t(hello)}{settings.name ? `, ${settings.name}` : ''}</h1>
+      <header className="hero">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-white/80 first-letter:uppercase">{fmtDate(day, loc, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            <h1 className="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight">{t(hello)}{settings.name ? `, ${settings.name}` : ''}</h1>
+          </div>
+          {doses.length > 0 && <Ring value={doses.filter(d => d.status === 'taken').length} total={doses.length} label={t(L('Ліки', 'Medication', 'Medicin'))} />}
+        </div>
+        <p className="mt-4 rounded-2xl bg-white/15 px-4 py-3 text-sm">
+          <span className="block text-xs text-white/75">{waiting.length ? t(L('Чекає на відмітку', 'Waiting for your answer', 'Venter på svar')) : t(L('Далі', 'Next', 'Næste'))}</span>
+          <b className="block truncate">{waiting.length ? waiting.map(d => `${d.time} · ${d.med.d.name}`).join(', ') : next ? `${next.time} · ${next.title}` : t(L('На сьогодні нічого не горить', 'Nothing pressing today', 'Intet presser i dag'))}</b>
+        </p>
       </header>
+      <nav className="grid grid-cols-4 gap-2" aria-label="shortcuts">
+        {([['health', 'pulse', L('Здоровʼя', 'Health', 'Sundhed')], ['review', 'review', L('Огляд', 'Review', 'Status')], ['food', 'drop', L('Вода', 'Water', 'Vand')], ['ask', 'ask', L('Запитати', 'Ask', 'Spørg')]] as const).map(([id, icon, label]) => <a key={id} href={`#/${id}`} className="flex min-h-19 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-card text-xs font-medium"><span className="text-accent"><Icon name={icon} /></span>{t(label)}</a>)}
+      </nav>
       <div className="flex items-center gap-2 overflow-x-auto">
         {(Object.keys(MODES) as (keyof typeof MODES)[]).map(m => <button key={m} aria-pressed={mode === m} className={`chip ${mode === m ? 'chip-on' : ''}`} onClick={() => set({ mode: m })}>{t(MODES[m])}</button>)}
         <button className="chip" onClick={() => setModeInfo(true)} aria-label="info">?</button>

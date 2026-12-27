@@ -4,7 +4,7 @@ import { fmtDate, nowTime, today } from '@/lib/dates';
 import { L } from '@/lib/i18n';
 import { MAX_FILE_CHARS, SCHEMA, type Data, type Field, type Rec } from '@/lib/schema';
 import { clean, useStore } from '@/lib/store';
-import { Icon, Sheet } from './ui';
+import { Empty, Icon, Sheet } from './ui';
 
 const asDataUrl = (blob: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(blob); });
 
@@ -120,9 +120,9 @@ export function Records({ c, filter, preset, order = 'new', check, extra, bare }
   return (
     <div className="space-y-3">
       {!bare && <AddButton c={c} preset={preset} />}
-      {!items.length && <p className="mute py-2">{t(L('Поки порожньо.', 'Nothing here yet.', 'Intet endnu.'))}</p>}
+      {!items.length && (bare ? <p className="mute py-2">{t(L('Поки порожньо.', 'Nothing here yet.', 'Intet endnu.'))}</p> : <Empty icon="plus" title={t(L('Поки порожньо', 'Nothing here yet', 'Intet endnu'))}>{t(L('Додай перший запис кнопкою вгорі.', 'Add the first entry with the button above.', 'Tilføj den første med knappen.'))}</Empty>)}
       {!!items.length && (
-        <ul className="card divide-y divide-line !py-1">
+        <ul className="card divide-y divide-line !py-1.5">
           {items.slice(0, limit).map(r => (
             <li key={r.id} className="flex items-center gap-2">
               {check && (
