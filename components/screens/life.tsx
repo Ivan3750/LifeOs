@@ -8,7 +8,7 @@ import { SCHEMA, type Rec } from '@/lib/schema';
 import { useStore, type Settings as S } from '@/lib/store';
 import { exportJson, parseImport } from '@/lib/transfer';
 import { RecordForm, Records } from '../records';
-import { Card, download, Notice } from '../ui';
+import { Card, download, Icon, Notice } from '../ui';
 import { DEFAULT_WIDGETS, WIDGETS } from './Today';
 
 export function Flashcards() {
@@ -79,19 +79,25 @@ export function Ask() {
   const [q, setQ] = useState('');
   const [result, setResult] = useState<ReturnType<typeof ask> | null>(null);
   const [edit, setEdit] = useState<{ c: string; rec: Rec } | null>(null);
-  const run = (text: string) => { setQ(text); setResult(ask(text, { list, date: today(), time: nowTime(), lang })); };
+  const [asked, setAsked] = useState('');
+  const run = (text: string) => { setAsked(text); setQ(''); setResult(ask(text, { list, date: today(), time: nowTime(), lang })); };
+  const rows = [0, 1, 2].map(r => QUESTIONS.filter((_, i) => i % 3 === r));
   return (
-    <div className="space-y-4">
-      <form className="flex gap-2" onSubmit={e => { e.preventDefault(); run(q); }}>
-        <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder={t(L('Запитай або шукай…', 'Ask or search…', 'Spørg eller søg…'))} aria-label="question" />
-        <button className="btn">OK</button>
+    <div className="flex min-h-[calc(100dvh-14rem)] flex-col gap-4">
+      {!result && <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center"><h2 className="text-2xl font-medium">{t(L('Чим допомогти сьогодні?', 'How can I help today?', 'Hvad kan jeg hjælpe med?'))}</h2><p className="mute max-w-60">{t(L('Торкнись підказки або напиши своїми словами', 'Tap a suggestion or just start typing', 'Tryk på et forslag eller skriv'))}</p></div>}
+      {result && <div className="flex-1 space-y-3">
+        <p className="ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-md bg-accent px-4 py-2.5 text-on-accent">{asked}</p>
+        {result.answer && <div className="card w-fit max-w-[92%] rounded-bl-md"><p className="whitespace-pre-line">{result.answer}</p></div>}
+        {!!result.hits.length && <Card title={t(L('Знайдено в записах', 'Found in records', 'Fundet'))}>{result.hits.map(h => <button key={h.rec.id} className="row text-sm" onClick={() => setEdit(h)}><span className="w-28 shrink-0 truncate text-mute">{t(SCHEMA[h.c].label)}</span><span className="truncate">{SCHEMA[h.c].title.map(k => String(h.rec.d[k] ?? '')).join(' ')}</span></button>)}</Card>}
+        {!result.answer && !result.hits.length && <p className="mute">{t(L('Нічого не знайшов.', 'Nothing found.', 'Intet fundet.'))}</p>}
+      </div>}
+      <div className="scroll-none -mx-4 space-y-2 overflow-x-auto px-4">{rows.map((row, r) => <div key={r} className="flex w-max gap-2" style={{ paddingLeft: r * 18 }}>{row.map(x => <button key={x.id} className="chip" onClick={() => run(t(x.q))}>{t(x.q)}</button>)}</div>)}</div>
+      <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (q.trim()) run(q); }}>
+        <input className="input !rounded-full !px-5" value={q} onChange={e => setQ(e.target.value)} placeholder={t(L('Запитай LifeOS…', 'Ask LifeOS…', 'Spørg LifeOS…'))} aria-label="question" />
+        <button className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent" aria-label={t(L('Надіслати', 'Send', 'Send'))}><Icon name="send" /></button>
       </form>
-      <div className="flex flex-wrap gap-2">{QUESTIONS.map(x => <button key={x.id} className="chip text-left" onClick={() => run(t(x.q))}>{t(x.q)}</button>)}</div>
-      {result?.answer && <Card><p className="whitespace-pre-line">{result.answer}</p></Card>}
-      {!!result?.hits.length && <Card title={t(L('Знайдено в записах', 'Found in records', 'Fundet'))}>{result.hits.map(h => <button key={h.rec.id} className="row text-sm" onClick={() => setEdit(h)}><span className="w-28 shrink-0 truncate text-mute">{t(SCHEMA[h.c].label)}</span><span className="truncate">{SCHEMA[h.c].title.map(k => String(h.rec.d[k] ?? '')).join(' ')}</span></button>)}</Card>}
-      {result && !result.answer && !result.hits.length && <p className="mute">{t(L('Нічого не знайшов.', 'Nothing found.', 'Intet fundet.'))}</p>}
       {edit && <RecordForm c={edit.c} rec={edit.rec} onClose={() => setEdit(null)} />}
-      <Notice>{t(L('Це вбудовані підрахунки з твоїх записів, а не мовна модель. Дані нікуди не надсилаються. Помічник нічого не діагностує, не призначає й нічого не робить без тебе.', 'These are built-in calculations over your records, not a language model. Nothing is sent anywhere. It never diagnoses, prescribes or acts for you.', 'Indbyggede beregninger, ikke en sprogmodel. Intet sendes nogen steder.'))}</Notice>
+      <p className="text-center text-[11px] text-mute">{t(L('Відповіді рахуються з твоїх записів на пристрої, це не мовна модель і не лікар.', 'Answers are computed from your records on the device; not a language model or a doctor.', 'Svar beregnes fra dine data; ikke en sprogmodel eller læge.'))}</p>
     </div>
   );
 }
@@ -133,7 +139,7 @@ export function Settings({ sections }: { sections: (readonly [string, ReturnType
         <div className="space-y-3">
           <label className="block space-y-1"><span className="mute">{t(L('Імʼя', 'Name', 'Navn'))}</span><input className="input" maxLength={80} defaultValue={settings.name ?? ''} onBlur={e => e.target.value !== (settings.name ?? '') && set({ name: e.target.value })} /></label>
           {select(t(L('Мова', 'Language', 'Sprog')), settings.lang ?? 'uk', [['uk', 'Українська'], ['en', 'English'], ['da', 'Dansk']], v => set({ lang: v as Lang }))}
-          {select(t(L('Тема', 'Theme', 'Tema')), settings.theme ?? 'system', [['system', t(L('Як у телефоні', 'System', 'System'))], ['light', t(L('Світла', 'Light', 'Lys'))], ['dark', t(L('Темна', 'Dark', 'Mørk'))]], v => set({ theme: v as S['theme'] }))}
+          {select(t(L('Тема', 'Theme', 'Tema')), settings.theme ?? 'dark', [['system', t(L('Як у телефоні', 'System', 'System'))], ['light', t(L('Світла', 'Light', 'Lys'))], ['dark', t(L('Темна', 'Dark', 'Mørk'))]], v => set({ theme: v as S['theme'] }))}
           {select(t(L('Повний день відпочинку', 'Full rest day', 'Hel fridag')), String(settings.restDay ?? 0), ['—', ...Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(settings.lang === 'en' ? 'en-GB' : settings.lang === 'da' ? 'da-DK' : 'uk-UA', { weekday: 'long', timeZone: 'UTC' }).format(new Date(addDays('2024-01-01', i) + 'T12:00:00Z')))].map((l, i) => [String(i), l]), v => set({ restDay: +v }))}
           <label className="block space-y-1"><span className="mute">{t(L('Назва особистого простору', 'Name of the private space', 'Navn på privat rum'))}</span><input className="input" maxLength={80} defaultValue={settings.privateName ?? ''} onBlur={e => set({ privateName: e.target.value })} /></label>
         </div>

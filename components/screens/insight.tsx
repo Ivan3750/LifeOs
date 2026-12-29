@@ -7,7 +7,8 @@ import { doseHistory, doseTotals, foodsBeforeSymptoms, labSeries, parseRef, rang
 import { useStore } from '@/lib/store';
 import { Chart } from '../charts';
 import { Records, useDisplay } from '../records';
-import { Card, Empty, Icon, Notice, Stat, Stats } from '../ui';
+import { Gauge, Orb } from '../glass';
+import { Card, Empty, Notice, Stat, Stats } from '../ui';
 import { DoseList } from './health';
 import { AgendaList, useAgenda, useKr } from './work';
 
@@ -46,12 +47,17 @@ export function HealthOverview() {
   const visits = agenda(day, addDays(day, 90)).filter(i => i.c === 'appointments');
   return (
     <div className="space-y-4">
-      <Card title={t(L('Ліки сьогодні', 'Medication today', 'Medicin i dag'))}><DoseList /></Card>
-      <a href="#/health/report" className="card flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-soft text-accent"><Icon name="doc" /></span>
-        <span className="flex-1"><b className="block text-[15px]">{t(L('Звіт для лікаря', 'Report for your doctor', 'Rapport til lægen'))}</b><span className="mute">{t(L('Ліки, симптоми, сон і аналізи на одній сторінці', 'Medication, symptoms, sleep and labs on one page', 'Medicin, symptomer, søvn og prøver'))}</span></span>
-        <Icon name="chevron" />
+      <div className="grid grid-cols-4 gap-2 pt-1">
+        <Orb href="#/health/meds" icon="pill" value={list('meds').length} label={t(L('Ліки', 'Medication', 'Medicin'))} />
+        <Orb href="#/health/symptoms" icon="pulse" value={symptoms.length} label={t(L('Симптоми', 'Symptoms', 'Symptomer'))} />
+        <Orb href="#/health/visits" icon="plan" value={visits.length} label={t(L('Візити', 'Visits', 'Aftaler'))} />
+        <Orb href="#/health/labs" icon="drop" value={list('labs').length} label={t(L('Аналізи', 'Labs', 'Prøver'))} />
+      </div>
+      <Gauge value={totals.taken} total={totals.total} icon="health" figure={totals.total ? `${totals.taken}` : '—'} label={totals.total ? `${t(L('прийомів із', 'doses of', 'doser af'))} ${totals.total} · 30 ${t(L('днів', 'days', 'dage'))}` : t(L('прийомів ще немає', 'no doses yet', 'ingen doser endnu'))} />
+      <a href="#/health/report" className="block rounded-3xl border border-line bg-[linear-gradient(105deg,rgb(60_90_200/.28),rgb(130_60_170/.24)_45%,rgb(190_90_60/.2)_75%,rgb(150_160_60/.18))] p-5 text-center text-[17px] leading-snug">
+        {t(L('Візит до лікаря?', 'Seeing a doctor?', 'Skal du til læge?'))}<br />{t(L('Зібрати звіт за місяць', 'Build the monthly report', 'Saml månedens rapport'))} <span className="bg-[linear-gradient(90deg,#8cc2ff,#c9a2ff,#f0b08a)] bg-clip-text font-semibold text-transparent">{t(L('одним дотиком', 'in one tap', 'med ét tryk'))}</span>
       </a>
+      <Card title={t(L('Ліки сьогодні', 'Medication today', 'Medicin i dag'))}><DoseList /></Card>
       {totals.total > 0 && (
         <Card title={t(L('Прийом ліків, 30 днів', 'Medication, 30 days', 'Medicin, 30 dage'))}>
           <p className="mute mb-3">{t(L('Прийнято', 'Taken', 'Taget'))} <b className="text-text">{totals.taken}</b> {t(L('із', 'of', 'af'))} {totals.total} · {t(L('пропущено', 'skipped', 'sprunget over'))} {totals.skipped} · {t(L('без відмітки', 'no answer', 'uden svar'))} {totals.open}</p>

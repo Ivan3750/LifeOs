@@ -87,13 +87,13 @@ function Shell() {
         {visible.map(s => link(s, `flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${s.id === section.id ? 'bg-soft' : ''}`, 18))}
       </nav>
       <main className="mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-28 md:px-8 md:pb-24">
-        {section.id !== 'today' && <h1 className="no-print mb-1 text-xl font-bold">{t(section.label)}</h1>}
-        {section.tabs.length > 1 && <div className="scroll-none no-print sticky top-0 z-30 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-bg/90 px-4 py-2 backdrop-blur md:-mx-8 md:px-8">{section.tabs.map(x => <a key={x.id} href={`#/${section.id}/${x.id}`} onClick={() => setRevealed('')} className={`chip ${x.id === current.id ? 'chip-on' : ''}`}>{label(x)}</a>)}</div>}
+        {section.id !== 'today' && <header className="no-print mb-1"><h1 className="text-[22px] font-medium tracking-tight">{t(section.label)}</h1><p className="mono text-[11px] text-mute">LifeOS · {t(current.label) || t(L('особистий центр', 'personal center', 'personligt center'))}</p></header>}
+        {section.tabs.length > 1 && <div className="scroll-none no-print sticky top-0 z-30 -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-2 backdrop-blur-xl md:-mx-8 md:px-8">{section.tabs.map(x => <a key={x.id} href={`#/${section.id}/${x.id}`} onClick={() => setRevealed('')} className={`chip ${x.id === current.id ? 'chip-on' : ''}`}>{label(x)}</a>)}</div>}
         {PRIVATE.includes(path) && revealed !== path
           ? <div className="card text-center"><p className="mute mb-3">{t(L('Приватний розділ. Відкрий, коли поруч нікого.', 'A private section. Open it when nobody is looking.', 'Privat. Åbn når ingen kigger.'))}</p><button className="btn" onClick={() => setRevealed(path)}>{t(L('Показати', 'Show', 'Vis'))}</button></div>
           : <div key={path} className="rise">{current.view()}</div>}
       </main>
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:contents">
+      <nav className="no-print fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-full border border-line bg-solid/95 px-1 backdrop-blur-2xl md:contents">
         <div className="contents md:hidden">{['today', 'health'].map(id => link(SECTIONS.find(s => s.id === id)!, 'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]', 20))}</div>
         <QuickAdd />
         <div className="contents md:hidden">
@@ -148,8 +148,7 @@ function Login() {
 function Gate() {
   const { status, settings, toast, dismiss, reload, t } = useStore();
   useEffect(() => {
-    if (settings.theme && settings.theme !== 'system') document.documentElement.dataset.theme = settings.theme;
-    else delete document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = settings.theme ?? 'dark';
     document.documentElement.lang = settings.lang ?? 'uk';
   }, [settings.theme, settings.lang]);
   useEffect(() => { if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);

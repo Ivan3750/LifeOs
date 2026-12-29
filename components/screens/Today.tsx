@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { addDays, fmtDate, nowParts, today, weekday } from '@/lib/dates';
+import { addDays, fmtDate, nowParts, nowTime, today, weekday } from '@/lib/dates';
 import { L } from '@/lib/i18n';
-import { weekLoad } from '@/lib/insights';
+import { sleepHours, weekLoad } from '@/lib/insights';
 import { needsRefill } from '@/lib/meds';
 import { summary } from '@/lib/reports';
 import type { Rec } from '@/lib/schema';
 import { useStore } from '@/lib/store';
+import { Gauge, Scene } from '../glass';
 import { RecordForm } from '../records';
 import { Card, Icon } from '../ui';
 import { Urgent, useDoses } from './health';
@@ -76,6 +77,10 @@ export function Today() {
   const water = Number(list('water').find(w => w.id === `water_${day}`)?.d.ml ?? 0);
   const mood = list('mood').find(m => m.id === `mood_${day}`);
   const week = summary(list, day, 7, nowParts());
+  const plan = doses.length + priorities.length, done = doses.filter(d => d.status === 'taken').length + priorities.filter(x => x.d.done).length;
+  const lastSleep = list('sleep').find(s => s.d.date === day);
+  const hour = +nowTime().slice(0, 2);
+  const hello = hour < 5 || hour >= 22 ? L('Доброї ночі', 'Good night', 'Godnat') : hour < 12 ? L('Доброго ранку', 'Good morning', 'Godmorgen') : hour < 18 ? L('Добрий день', 'Good afternoon', 'God eftermiddag') : L('Добрий вечір', 'Good evening', 'God aften');
   const load = weekLoad(list('events'), list('tasks'), list('assignments'), day);
   const missed = doses.some(d => d.status === 'unconfirmed' || d.status === 'skipped');
   const note = load.heavy && mode !== 'relax' ? L('Тиждень щільний: щось можна перенести.', 'A busy week: something can move.', 'En travl uge: noget kan flyttes.')
@@ -89,11 +94,22 @@ export function Today() {
 
   return (
     <div className="space-y-3">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="min-w-0 truncate text-xl font-bold first-letter:uppercase">{fmtDate(day, loc, { weekday: 'short', day: 'numeric', month: 'long' })}</h1>
-        <select aria-label={t(L('Режим', 'Mode', 'Tilstand'))} className="h-9 rounded-full border border-line bg-card px-3 text-sm text-mute" value={mode} onChange={e => set({ mode: e.target.value as keyof typeof MODES })}>
-          {(Object.keys(MODES) as (keyof typeof MODES)[]).map(m => <option key={m} value={m}>{t(MODES[m])}</option>)}
-        </select>
+      <header className="relative -mx-4 -mt-[calc(0.75rem+env(safe-area-inset-top))] overflow-hidden px-5 pt-[calc(0.9rem+env(safe-area-inset-top))] pb-2 text-white md:mx-0 md:mt-0 md:rounded-3xl">
+        <Scene hour={+nowTime().slice(0, 2)} />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/.38),rgb(0_0_0/.1)_40%,rgb(0_0_0/.28)_86%,var(--bg))]" />
+        <div className="relative">
+          <div className="flex items-center gap-2">
+            <span className="mr-auto flex items-center gap-2 text-[15px] font-semibold"><span className="grid size-7 place-items-center rounded-full bg-black/50"><span className="size-3 rounded-full border-2 border-white" /></span>LifeOS</span>
+            <select aria-label={t(L('Режим', 'Mode', 'Tilstand'))} className="glass h-10 appearance-none rounded-full px-4 text-center text-sm text-white [&>option]:text-black" value={mode} onChange={e => set({ mode: e.target.value as keyof typeof MODES })}>
+              {(Object.keys(MODES) as (keyof typeof MODES)[]).map(m => <option key={m} value={m}>{t(MODES[m])}</option>)}
+            </select>
+            <a href="#/ask" className="round" aria-label={t(L('Запитати', 'Ask', 'Spørg'))}><Icon name="ask" size={18} /></a>
+          </div>
+          <p className="mono mt-5 text-xs text-white/85 first-letter:uppercase">{fmtDate(day, loc, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1 className="mt-1 text-[1.65rem] leading-tight font-medium tracking-tight">{t(hello)}{settings.name ? ',' : ''}</h1>
+          {settings.name && <p className="serif truncate text-[2rem] leading-none italic">{settings.name}</p>}
+          <a href="#/health/meds" className="mt-2 block"><Gauge value={done} total={plan} figure={plan ? `${done}/${plan}` : '✓'} label={plan ? t(L('зроблено сьогодні', 'done today', 'gjort i dag')) : t(L('вільний день', 'free day', 'fri dag'))} /></a>
+        </div>
       </header>
       {note && <p className="mute">{t(note)}</p>}
       {mode === 'focus' && <FocusTimer />}
@@ -116,12 +132,22 @@ export function Today() {
       {has('meds') && list('meds').filter(needsRefill).map(m => <p key={m.id} className="px-1 text-sm text-warn">{t(L('Час поповнити', 'Time to refill', 'Genbestil'))}: {String(m.d.name)} ({String(m.d.remaining)})</p>)}
 
 
-      {has('track') && (
-        <div className="card flex flex-wrap items-center justify-between gap-2">
-          <button className="chip" onClick={() => put('water', { date: day, ml: water + 250 }, `water_${day}`)}><Icon name="drop" size={16} />{water} ml <b className="text-accent">+</b></button>
-          <div className="flex" role="group" aria-label={t(L('Настрій', 'Mood', 'Humør'))}>{['😞', '😕', '😐', '🙂', '😄'].map((e, i) => <button key={e} aria-pressed={mood?.d.mood === i + 1} aria-label={`${i + 1}/5`} className={`size-9 rounded-full text-lg ${mood?.d.mood === i + 1 ? 'bg-accent' : 'opacity-60'}`} onClick={() => put('mood', { ...mood?.d, date: day, mood: i + 1 }, `mood_${day}`)}>{e}</button>)}</div>
+      {has('track') && <>
+        <div className="grid grid-cols-2 gap-3">
+          <a href="#/body/sleep" className="card">
+            <span className="flex items-center justify-between text-sm">{t(L('Сон', 'Sleep', 'Søvn'))}<Icon name="chevron" size={16} /></span>
+            <span className="serif mt-3 block text-4xl">{lastSleep ? sleepHours(lastSleep).toFixed(1) : '—'}<span className="text-xl text-mute"> {t(L('год', 'h', 't'))}</span></span>
+          </a>
+          <button className="card text-left" onClick={() => put('water', { date: day, ml: water + 250 }, `water_${day}`)}>
+            <span className="flex items-center justify-between text-sm">{t(L('Вода', 'Water', 'Vand'))}<Icon name="plus" size={16} /></span>
+            <span className="serif mt-3 block text-4xl">{water}<span className="text-xl text-mute"> ml</span></span>
+          </button>
         </div>
-      )}
+        <div className="card flex items-center justify-between gap-1 !py-2" role="group" aria-label={t(L('Настрій', 'Mood', 'Humør'))}>
+          <span className="text-sm">{t(L('Настрій', 'Mood', 'Humør'))}</span>
+          <div className="flex">{['😞', '😕', '😐', '🙂', '😄'].map((e, i) => <button key={e} aria-pressed={mood?.d.mood === i + 1} aria-label={`${i + 1}/5`} className={`size-10 rounded-full text-lg ${mood?.d.mood === i + 1 ? 'border border-line bg-soft' : 'opacity-55'}`} onClick={() => put('mood', { ...mood?.d, date: day, mood: i + 1 }, `mood_${day}`)}>{e}</button>)}</div>
+        </div>
+      </>}
 
       {has('week') && (
         <Card title={t(L('За 7 днів', 'Last 7 days', 'Sidste 7 dage'))} action={<a className="text-sm text-accent" href="#/review">{t(L('Огляд', 'Review', 'Status'))}</a>}>
